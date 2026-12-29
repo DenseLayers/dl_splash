@@ -1,0 +1,39 @@
+/* Keep the original stylesheet as the source of all resting styles. */
+#down img {
+  transition: transform 180ms ease-out, filter 180ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  #down:hover img {
+    transform: translateY(4px);
+    filter: opacity(55%);
+  }
+}
+
+#down:focus-visible {
+  outline: none;
+}
+
+#down:focus-visible img {
+  outline: 2px solid currentColor;
+  outline-offset: 6px;
+  border-radius: 2px;
+  filter: opacity(55%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #down:active img {
+    transform: translateY(6px) scale(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html, body {
+    scroll-behavior: auto;
+  }
+
+  #down img {
+    transition: none;
+    transform: none;
+  }
+}
