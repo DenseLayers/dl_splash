@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reviewer waitlist — isolated test page</title>
+<style>
+  body { margin: 0; color: #202020; background: white; font: 16px/1.5 Georgia, serif; }
+  main { width: min(500px, calc(100% - 40px)); margin: 48px auto; }
+  reviewer-waitlist + reviewer-waitlist { margin-top: 64px; border-top: 1px solid #ccc; padding-top: 32px; }
+</style>
+<main>
+  <reviewer-waitlist id="first"></reviewer-waitlist>
+  <reviewer-waitlist id="second"></reviewer-waitlist>
+</main>
+<script type="module">
+  import '/components/reviewer-waitlist.js';
+  const endpoint = new URLSearchParams(location.search).get('endpoint');
+  if (endpoint) document.querySelectorAll('reviewer-waitlist').forEach(el => el.setAttribute('endpoint', endpoint));
+</script>
+</html>

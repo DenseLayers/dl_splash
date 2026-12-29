@@ -17,7 +17,7 @@
   }
 
   // Native navigation owns the URL, history, and scrolling; focus follows it.
-  document.getElementById('down').addEventListener('click', (event) => {
+  document.getElementById('down')?.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     document.getElementById('about').focus({ preventScroll: true });
   });

@@ -1,0 +1,435 @@
+[
+  {
+    "id": "health-nutrition-food",
+    "label": "Human health, nutrition & food safety",
+    "fields": [
+      [
+        "infant-child-nutrition",
+        "Infant and child nutrition",
+        "Formula composition, nutrient requirements, contaminants, developmental outcomes"
+      ],
+      [
+        "food-safety",
+        "Food safety and foodborne disease",
+        "Pathogens, food contamination, food processing, foodborne illness"
+      ],
+      [
+        "food-toxicology",
+        "Food toxicology and contaminants",
+        "Heavy metals, toxins, PFAS, microplastics, chemical residues"
+      ],
+      [
+        "maternal-prenatal-nutrition",
+        "Maternal and prenatal nutrition",
+        "Pregnancy nutrition, supplements, deficiencies, maternal and fetal outcomes"
+      ],
+      [
+        "public-health-nutrition",
+        "Public health nutrition",
+        "Dietary guidelines, malnutrition, obesity, population-level nutrition"
+      ],
+      [
+        "food-additives",
+        "Food additives and preservatives",
+        "Emulsifiers, sweeteners, preservatives, colourants, additive safety"
+      ],
+      [
+        "agricultural-chemicals-food",
+        "Agricultural chemicals in food",
+        "Pesticide residues, herbicides, fungicides, chemical exposure"
+      ],
+      [
+        "food-microbiology",
+        "Food microbiology",
+        "Microbial contamination, food spoilage, pathogens, microbial safety"
+      ]
+    ]
+  },
+  {
+    "id": "medicine-clinical",
+    "label": "Medicine & clinical research",
+    "fields": [
+      [
+        "oncology",
+        "Cancer and oncology",
+        "Cancer treatments, chemotherapy, immunotherapy, diagnostics, clinical trials"
+      ],
+      [
+        "cardiovascular",
+        "Cardiovascular medicine",
+        "Heart disease, hypertension, stroke, prevention and treatment"
+      ],
+      [
+        "infectious-diseases",
+        "Infectious diseases",
+        "Pathogens, transmission, infectious disease treatments and prevention"
+      ],
+      [
+        "vaccinology",
+        "Vaccines and vaccinology",
+        "Vaccine development, efficacy, safety, immunogenicity"
+      ],
+      [
+        "neurology",
+        "Neurology and neurodegenerative disease",
+        "Alzheimer's, Parkinson's, neurological disorders and treatments"
+      ],
+      [
+        "reproductive-medicine",
+        "Reproductive medicine",
+        "Fertility, contraception, reproductive health and interventions"
+      ],
+      [
+        "neonatal-medicine",
+        "Neonatal medicine",
+        "Premature infants, newborn care, neonatal treatments and outcomes"
+      ],
+      [
+        "diabetes-endocrinology",
+        "Diabetes and endocrinology",
+        "Diabetes, insulin, hormones, metabolic disorders"
+      ],
+      [
+        "psychiatry",
+        "Psychiatry",
+        "Psychiatric treatments, medications, mental health interventions"
+      ],
+      [
+        "rare-diseases",
+        "Rare diseases and genetics",
+        "Inherited disorders, genetic diagnosis, rare disease treatments"
+      ],
+      [
+        "clinical-pharmacology",
+        "Clinical pharmacology",
+        "Drug efficacy, dosing, interactions, adverse effects and safety"
+      ],
+      [
+        "medical-devices",
+        "Medical devices",
+        "Implants, diagnostics, monitoring equipment, device safety"
+      ]
+    ]
+  },
+  {
+    "id": "environmental-health",
+    "label": "Environmental health & pollution",
+    "fields": [
+      [
+        "air-pollution",
+        "Air pollution",
+        "PM2.5, PM10, ozone, particulate matter and human exposure"
+      ],
+      [
+        "water-contamination",
+        "Water contamination",
+        "Drinking water, groundwater, industrial pollutants and contaminants"
+      ],
+      [
+        "chemical-pollution",
+        "Chemical pollution",
+        "Industrial chemicals, solvents, persistent pollutants and exposure"
+      ],
+      [
+        "heavy-metals",
+        "Heavy metal contamination",
+        "Lead, arsenic, mercury, cadmium and biological effects"
+      ],
+      [
+        "pfas",
+        "PFAS and persistent chemicals",
+        "Forever chemicals, environmental persistence, exposure and health effects"
+      ],
+      [
+        "microplastics",
+        "Microplastics",
+        "Environmental distribution, human exposure and ecological toxicity"
+      ],
+      [
+        "environmental-toxicology",
+        "Environmental toxicology",
+        "Chemical exposure, dose-response, toxicity and biological effects"
+      ],
+      [
+        "occupational-exposure",
+        "Occupational exposure and health",
+        "Workplace chemicals, dust, radiation and occupational hazards"
+      ],
+      [
+        "soil-contamination",
+        "Soil contamination",
+        "Industrial pollution, agricultural contamination and soil remediation"
+      ]
+    ]
+  },
+  {
+    "id": "climate-science",
+    "label": "Climate science",
+    "fields": [
+      [
+        "climate-modelling",
+        "Climate modelling",
+        "Climate projections, model assumptions, validation and uncertainty"
+      ],
+      [
+        "extreme-weather",
+        "Extreme weather and attribution",
+        "Heatwaves, droughts, floods, storms and climate attribution"
+      ],
+      [
+        "sea-level-rise",
+        "Sea-level rise and ice sheets",
+        "Glaciers, ice sheets, coastal flooding and sea-level projections"
+      ],
+      [
+        "carbon-cycle",
+        "Carbon cycle and emissions",
+        "Carbon sinks, greenhouse gases, emissions and sequestration"
+      ],
+      [
+        "climate-agriculture",
+        "Climate and agriculture",
+        "Crop yields, agricultural resilience and food security"
+      ],
+      [
+        "climate-health",
+        "Climate and human health",
+        "Heat mortality, infectious diseases and climate-related health risks"
+      ],
+      [
+        "climate-mitigation",
+        "Climate mitigation",
+        "Carbon capture, emissions reduction and mitigation technologies"
+      ],
+      [
+        "climate-adaptation",
+        "Climate adaptation",
+        "Infrastructure resilience, community adaptation and vulnerability"
+      ]
+    ]
+  },
+  {
+    "id": "ecology-conservation",
+    "label": "Ecology & conservation",
+    "fields": [
+      [
+        "biodiversity",
+        "Biodiversity and extinction risk",
+        "Species populations, biodiversity measurements and extinction assessments"
+      ],
+      [
+        "conservation-biology",
+        "Conservation biology",
+        "Conservation interventions, protected areas and species recovery"
+      ],
+      [
+        "forest-ecology",
+        "Forest ecology and deforestation",
+        "Forest loss, regeneration, carbon storage and forest ecosystems"
+      ],
+      [
+        "marine-ecology",
+        "Marine ecology",
+        "Coral reefs, marine biodiversity, ocean ecosystems and fisheries"
+      ],
+      [
+        "freshwater-ecology",
+        "Freshwater ecology",
+        "Rivers, lakes, wetlands and freshwater ecosystems"
+      ],
+      [
+        "soil-ecology",
+        "Soil ecology",
+        "Soil organisms, microbial communities and ecosystem health"
+      ],
+      [
+        "pollination-ecology",
+        "Pollination and insect decline",
+        "Bees, pollinators, insect populations and ecosystem services"
+      ],
+      [
+        "invasive-species",
+        "Invasive species",
+        "Invasive organisms, ecological disruption and control methods"
+      ],
+      [
+        "wildlife-management",
+        "Wildlife management",
+        "Wildlife populations, monitoring, habitat and management strategies"
+      ],
+      [
+        "restoration-ecology",
+        "Restoration ecology",
+        "Reforestation, habitat restoration and ecosystem recovery"
+      ]
+    ]
+  },
+  {
+    "id": "agriculture",
+    "label": "Agriculture & food production",
+    "fields": [
+      [
+        "crop-science",
+        "Crop science",
+        "Crop yields, resilience, productivity and crop improvement"
+      ],
+      [
+        "plant-genetics",
+        "Plant genetics and GM crops",
+        "Genetic modification, breeding, crop genetics and biotechnology"
+      ],
+      [
+        "agricultural-pesticides",
+        "Agricultural pesticides",
+        "Pesticide efficacy, toxicity, resistance and environmental impacts"
+      ],
+      [
+        "soil-science",
+        "Soil science",
+        "Soil fertility, degradation, regeneration and agricultural soils"
+      ],
+      [
+        "fertilizers",
+        "Fertilizers and nutrient pollution",
+        "Fertilizer use, nutrient runoff, eutrophication and nitrogen cycles"
+      ],
+      [
+        "irrigation",
+        "Irrigation and water use",
+        "Water efficiency, groundwater depletion and agricultural water systems"
+      ],
+      [
+        "sustainable-agriculture",
+        "Sustainable agriculture",
+        "Long-term productivity, regenerative farming and ecological impacts"
+      ],
+      [
+        "livestock-science",
+        "Livestock science",
+        "Animal health, farming practices, antibiotics and livestock production"
+      ],
+      [
+        "plant-pathology",
+        "Plant pathology",
+        "Crop diseases, plant pathogens and disease prevention"
+      ],
+      [
+        "agricultural-economics",
+        "Agricultural economics",
+        "Food security, agricultural policy, markets and farmer livelihoods"
+      ]
+    ]
+  },
+  {
+    "id": "antimicrobial-resistance",
+    "label": "Antimicrobial resistance & infectious disease",
+    "fields": [
+      [
+        "antibiotic-resistance",
+        "Antibiotic resistance",
+        "Resistant bacteria, resistance mechanisms and transmission"
+      ],
+      [
+        "antimicrobial-use",
+        "Antimicrobial use",
+        "Antibiotic consumption, stewardship and prescribing practices"
+      ],
+      [
+        "hospital-infections",
+        "Hospital-acquired infections",
+        "Healthcare-associated infections, prevention and treatment"
+      ],
+      [
+        "zoonotic-diseases",
+        "Zoonotic diseases",
+        "Diseases transmitted between animals and humans"
+      ],
+      [
+        "pandemic-preparedness",
+        "Pandemic preparedness",
+        "Pathogen surveillance, outbreak detection and preparedness"
+      ],
+      [
+        "antifungal-resistance",
+        "Antifungal resistance",
+        "Drug-resistant fungi, treatment failures and resistance mechanisms"
+      ],
+      [
+        "antiviral-resistance",
+        "Antiviral resistance",
+        "Antiviral drug resistance and treatment effectiveness"
+      ],
+      [
+        "one-health",
+        "One Health research",
+        "Connections between human, animal and environmental health"
+      ]
+    ]
+  },
+  {
+    "id": "water-infrastructure",
+    "label": "Water, infrastructure & other public risks",
+    "fields": [
+      [
+        "drinking-water",
+        "Drinking-water safety",
+        "Water quality, contaminants, treatment and drinking-water standards"
+      ],
+      [
+        "groundwater-hydrology",
+        "Groundwater and hydrology",
+        "Groundwater depletion, recharge, flooding and water availability"
+      ],
+      [
+        "wastewater",
+        "Wastewater treatment",
+        "Pathogen removal, chemical treatment and wastewater management"
+      ],
+      [
+        "waterborne-diseases",
+        "Waterborne diseases",
+        "Water-related pathogens, disease transmission and prevention"
+      ],
+      [
+        "desalination",
+        "Desalination",
+        "Water treatment efficiency, brine disposal and environmental impacts"
+      ],
+      [
+        "water-resources",
+        "Water-resource management",
+        "Water allocation, scarcity and sustainable management"
+      ],
+      [
+        "disaster-risk",
+        "Disaster risk science",
+        "Earthquakes, floods, landslides and disaster preparedness"
+      ],
+      [
+        "energy-safety",
+        "Energy and nuclear safety",
+        "Nuclear safety, power infrastructure and energy storage"
+      ],
+      [
+        "building-safety",
+        "Building and structural safety",
+        "Structural integrity, construction materials and building resilience"
+      ],
+      [
+        "radiation-biology",
+        "Radiation biology",
+        "Radiation exposure, biological effects and radiation safety"
+      ],
+      [
+        "fisheries-science",
+        "Fisheries science",
+        "Fish populations, overfishing, marine resources and food security"
+      ],
+      [
+        "animal-welfare",
+        "Animal welfare",
+        "Animal health, veterinary care and industrial farming welfare"
+      ]
+    ]
+  }
+]

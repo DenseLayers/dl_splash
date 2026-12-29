@@ -1,0 +1,4 @@
+project_id = "dl-splash"
+
+[functions.reviewer-waitlist]
+verify_jwt = false
