@@ -183,3 +183,44 @@ test('mobile layout, keyboard submission and reduced motion; screenshots for vis
   await page.setViewportSize({width:1000,height:850});
   await page.screenshot({path:'test-results/waitlist-desktop.png',fullPage:true});
 });
+
+test('frontend preview confirms signup, reveals interests, and saves only on click without requests', async t => {
+  const { server, page, first } = await fixture(t);
+  const requests = [];
+  page.on('request', request => { if (request.method() === 'POST') requests.push(request.url()); });
+  await first.evaluate(el => { el.outerHTML = '<reviewer-waitlist id="first" preview></reviewer-waitlist>'; });
+  await join(first);
+  assert.equal(await first.locator('.optional').isVisible(), false, 'confirmation appears before the next step');
+  await first.locator('.optional').waitFor({ state: 'visible' });
+  await first.locator('[data-category="climate-science"]').check();
+  await first.locator('#search').fill('oncology');
+  await first.locator('[data-field="oncology"]').check();
+  await first.locator('#other').fill('Materials science');
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  assert.equal(await first.locator('[data-save-status]').textContent(), 'Unsaved changes');
+  await first.getByRole('button', { name: 'Save interests', exact: true }).click();
+  await first.getByRole('button', { name: 'Interests saved ✓', exact: true }).waitFor();
+  assert.match(await first.locator('[data-save-status]').textContent(), /Nothing was submitted/);
+  assert.deepEqual(requests, []);
+  assert.equal(Object.keys(await server.rows()).length, 0);
+  await page.setViewportSize({ width: 320, height: 740 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await first.locator('#search').fill('');
+  await first.locator('[data-category="climate-science"]').uncheck();
+  assert.equal(await first.getByRole('button', { name: 'Save interests', exact: true }).isVisible(), true);
+  assert.equal(await first.locator('[data-save-status]').textContent(), 'Unsaved changes');
+});
+
+test('explicit save acknowledges empty interests', async t => {
+  const { server, first } = await fixture(t, { reducedMotion: 'reduce' });
+  await join(first);
+  await first.getByRole('button', { name: 'Save interests', exact: true }).click();
+  await saved(first);
+  const row = Object.values(await server.rows())[0];
+  assert.equal(row.revision, 1);
+  assert.deepEqual(row.category_ids, []);
+  assert.deepEqual(row.field_ids, []);
+});

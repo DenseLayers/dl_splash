@@ -37,3 +37,8 @@
     transform: none;
   }
 }
+
+body { margin: 0; width: auto; min-height: 100%; background: #f5f7f4; color: #24352f; }
+header { padding-top: 32px; }
+reviewer-waitlist { box-sizing: border-box; width: calc(100% - 40px); }
+.note { color: #748077; font-size: 11px; margin-top: 32px; }
