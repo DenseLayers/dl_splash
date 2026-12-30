@@ -447,6 +447,10 @@ const escapeHTML = (value) =>
 export class ReviewerWaitlist extends HTMLElement {
   #built = false;
   #joined = false;
+  #pending = false;
+  #endpoint;
+  #signup;
+  #revision = 0;
   #categories = new Set();
   #fields = new Set();
 
@@ -649,6 +653,14 @@ export class ReviewerWaitlist extends HTMLElement {
         }
         .help {
           color: var(--muted);
+        }
+        [data-request-status] {
+          margin-top: 16px;
+          font-size: 13px;
+          overflow-wrap: anywhere;
+        }
+        [data-resend] {
+          margin-top: 20px;
         }
         .help {
           font-size: 0.875em;
@@ -916,6 +928,7 @@ export class ReviewerWaitlist extends HTMLElement {
                 <svg viewBox="0 0 32 32"><path d="m8 16 5 5 11-11" /></svg>
               </div>
               <h2 id="confirm-message" tabindex="-1" data-confirmation>You’re on the waitlist.</h2>
+              <button type="button" data-resend hidden>Resend confirmation email</button>
             </div>
             <div class="optional" aria-labelledby="interests-title" hidden>
               <h3 id="interests-title" tabindex="-1">What fields do you care most about?</h3>
@@ -983,6 +996,7 @@ export class ReviewerWaitlist extends HTMLElement {
                 <button class="primary" type="button" data-save>Save</button>
               </div>
             </div>
+            <p data-request-status role="status" hidden></p>
           </div>
         </div>
       </section>
@@ -993,6 +1007,7 @@ export class ReviewerWaitlist extends HTMLElement {
       this.#join();
     });
     this.#find('[data-save]').addEventListener('click', () => this.#save());
+    this.#find('[data-resend]').addEventListener('click', () => this.#resend());
     this.shadowRoot.addEventListener('change', (event) => {
       const { category, field } = event.target.dataset;
       if (!category && !field) return;
@@ -1067,39 +1082,169 @@ export class ReviewerWaitlist extends HTMLElement {
     (remaining[Math.min(index, remaining.length - 1)] || this.#find('#interests-title')).focus();
   }
 
+  #showStatus(message) {
+    const status = this.#find('[data-request-status]');
+    status.textContent = message;
+    status.hidden = !message;
+  }
+
+  async #request(payload) {
+    const response = await fetch(this.#endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      redirect: 'error',
+      credentials: 'omit',
+      signal: AbortSignal.timeout(15000),
+    });
+    const result = await response.json();
+    if (!response.ok || result.ok !== true) {
+      const error = new Error('The request was not saved.');
+      error.status = response.status;
+      throw error;
+    }
+    return result;
+  }
+
   async #join() {
-    if (this.#joined) return;
+    if (this.#joined || this.#pending) return;
     const form = this.#find('form');
     const name = this.#find('#name');
     const email = this.#find('#email');
     name.value = name.value.trim();
     email.value = email.value.trim();
     if (!form.reportValidity()) return;
-    this.#joined = true;
-    form.hidden = true;
-    this.#find('[data-success]').hidden = false;
-    this.#find('[data-confirmation]').focus();
-    this.#find('[data-step-signup]').removeAttribute('aria-current');
-    this.#find('[data-step-signup]').setAttribute('data-complete', '');
-    this.#find('[data-step-signup] .step-number').textContent = '✓';
-    this.#find('[data-step-interests]').setAttribute('aria-current', 'step');
-    // Keep the confirmation readable even when motion is reduced.
-    await new Promise((resolve) => setTimeout(resolve, 1100));
-    this.#find('[data-success]').hidden = true;
-    this.#find('.optional').hidden = false;
-    this.#find('#interests-title').focus();
+    this.#pending = true;
+    this.#showStatus('');
+    const submit = this.#find('[data-submit]');
+    submit.disabled = true;
+    try {
+      if (this.hasAttribute('endpoint') && !this.#signup) {
+        const value = this.getAttribute('endpoint').trim();
+        if (!value) throw new Error('Missing signup endpoint.');
+        const endpoint = new URL(value, document.baseURI);
+        const local =
+          endpoint.protocol === 'http:' &&
+          ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname);
+        if (endpoint.username || endpoint.password || (endpoint.protocol !== 'https:' && !local)) {
+          throw new Error('Invalid signup endpoint.');
+        }
+        this.#endpoint = endpoint.href;
+        this.#signup = {
+          operation: 'create',
+          signup_id: crypto.randomUUID(),
+          update_token: crypto.randomUUID(),
+          name: name.value,
+          email: email.value,
+          review_method: this.#find('[name=review_method]:checked').value,
+          website: '',
+        };
+      }
+      if (this.#endpoint) {
+        this.#find('[data-identity]').disabled = true;
+        await this.#request(this.#signup);
+        this.#find('[data-confirmation]').textContent = 'Check your inbox to confirm your email.';
+      }
+      this.#joined = true;
+      form.hidden = true;
+      this.#find('[data-success]').hidden = false;
+      this.#find('[data-confirmation]').focus();
+      this.#find('[data-step-signup]').removeAttribute('aria-current');
+      this.#find('[data-step-signup]').setAttribute('data-complete', '');
+      this.#find('[data-step-signup] .step-number').textContent = '✓';
+      this.#find('[data-step-interests]').setAttribute('aria-current', 'step');
+      // Keep the confirmation readable even when motion is reduced.
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+      this.#find('[data-success]').hidden = true;
+      this.#find('.optional').hidden = false;
+      this.#find('#interests-title').focus();
+    } catch (error) {
+      if ([400, 413, 422].includes(error.status)) {
+        this.#signup = undefined;
+        this.#find('[data-identity]').disabled = false;
+      }
+      submit.textContent = 'Retry signup';
+      this.#showStatus(
+        error.status === 429
+          ? 'Please wait before requesting another confirmation email, then retry.'
+          : 'Couldn’t confirm your signup. Your details are kept here; retry to continue.',
+      );
+    } finally {
+      this.#pending = false;
+      submit.disabled = false;
+    }
   }
 
-  #save() {
+  async #save() {
     const interests = this.#find('.optional');
-    if (!this.#joined || interests.hidden) return;
-    interests.hidden = true;
-    this.#find('[data-confirmation]').textContent = "All done! We'll email you when we launch.";
-    this.#find('[data-success]').hidden = false;
-    this.#find('[data-confirmation]').focus();
-    this.#find('[data-step-interests]').removeAttribute('aria-current');
-    this.#find('[data-step-interests]').setAttribute('data-complete', '');
-    this.#find('[data-step-interests] .step-number').textContent = '✓';
+    if (!this.#joined || interests.hidden || this.#pending) return;
+    this.#pending = true;
+    this.#showStatus('');
+    const controls = interests.querySelectorAll('input, textarea, button');
+    controls.forEach((control) => {
+      control.disabled = true;
+    });
+    try {
+      if (this.#endpoint) {
+        const revision = ++this.#revision;
+        const result = await this.#request({
+          operation: 'save',
+          signup_id: this.#signup.signup_id,
+          update_token: this.#signup.update_token,
+          revision,
+          category_ids: [...this.#categories],
+          field_ids: [...this.#fields],
+          other_interests: this.#find('#other').value,
+        });
+        if (!Number.isSafeInteger(result.revision) || result.revision < revision) {
+          throw new Error('Save was not acknowledged.');
+        }
+      }
+      interests.hidden = true;
+      this.#find('[data-confirmation]').textContent = this.#endpoint
+        ? 'Your interests are saved. Check your inbox to confirm your email.'
+        : "All done! We'll email you when we launch.";
+      this.#find('[data-success]').hidden = false;
+      this.#find('[data-confirmation]').focus();
+      this.#find('[data-resend]').hidden = !this.#endpoint;
+      this.#find('[data-step-interests]').removeAttribute('aria-current');
+      this.#find('[data-step-interests]').setAttribute('data-complete', '');
+      this.#find('[data-step-interests] .step-number').textContent = '✓';
+    } catch {
+      this.#showStatus(
+        'Couldn’t save your interests. Your signup is saved; please try Save again.',
+      );
+    } finally {
+      this.#pending = false;
+      controls.forEach((control) => {
+        control.disabled = false;
+      });
+    }
+  }
+
+  async #resend() {
+    if (!this.#endpoint || !this.#joined || this.#pending) return;
+    this.#pending = true;
+    const button = this.#find('[data-resend]');
+    button.disabled = true;
+    this.#showStatus('');
+    try {
+      await this.#request({
+        operation: 'resend',
+        signup_id: this.#signup.signup_id,
+        update_token: this.#signup.update_token,
+      });
+      this.#showStatus('Check your inbox. If you already confirmed your email, you’re all set.');
+    } catch (error) {
+      this.#showStatus(
+        error.status === 429
+          ? 'Please wait before requesting another email. You can request up to three emails per address per day.'
+          : 'Couldn’t send the confirmation email. Please try again.',
+      );
+    } finally {
+      this.#pending = false;
+      button.disabled = false;
+    }
   }
 }
 

@@ -1,202 +1,223 @@
-# Reviewer waitlist
+# Reviewer waitlist and email verification
 
-A standalone native Web Component with a Supabase Edge Function. The existing
-homepages and styles are unchanged. You choose where to embed it.
+The existing Supabase table stores registrations and research interests. A
+Supabase Edge Function sends verification emails through Amazon SES. A signup
+is confirmed only when `email_verified_at` is set.
 
-## Embed
-
-Serve the module over HTTPS (or localhost for development):
-
-```html
-<script type="module" src="components/reviewer-waitlist.js"></script>
-<reviewer-waitlist
-  endpoint="https://jurnovjbirwnjohvpewv.supabase.co/functions/v1/reviewer-waitlist">
-</reviewer-waitlist>
-```
-
-The example assumes the page is at the project root; adjust the relative script
-path for pages in subdirectories. The component contains its taxonomy,
-markup, styles, and behavior in one module. It inherits the surrounding font and
-text color; its neutral controls are scoped inside Shadow DOM. Size and position
-the host element with your page's CSS. Multiple instances have independent state.
-
-The endpoint must be deployed and permit the embedding page's origin. A missing
-or invalid endpoint disables signup and displays an unavailable message. No API
-keys belong in the markup.
-
-### Preview a page locally
-
-Opening HTML directly with `file://` blocks ES module loading, even when the
-script path is correct. From the project directory, run:
+## Local preview
 
 ```sh
-python3 -m http.server 8002 --bind 127.0.0.1
+npm ci
+npm run preview:waitlist
 ```
 
-Open `http://127.0.0.1:8002/index-modern.html`. The form renders without a backend;
-signup stays disabled until an endpoint is configured. Use the isolated preview
-under Verification below to try signup and optional interests with local storage.
+Open [the front page](http://127.0.0.1:8001/index-modern.html). Without an
+`endpoint` attribute, the widget runs entirely in memory: no registration,
+email, or interest data leaves the browser. Refreshing resets the form.
 
-## Visitor flow
+## AWS setup
 
-1. Name, email, and Human / AI agent / Both are required. The choice describes
-   how the person plans to review; this is not an autonomous-agent API.
-2. Explicit submission saves the signup. Confirmation appears only after a
-   successful backend acknowledgement. Ambiguous failures retain the original
-   details for an idempotent retry; validation failures allow correction.
-3. Optional interests appear after signup. Broad categories and specific fields
-   are independent choices; selecting one does not select the other. Search
-   includes category names, field names, and descriptions.
-4. Checkboxes save immediately; other-interest text saves after 600ms or blur.
-   Saving/Saved/Retry feedback refers only to interests. An interest-save failure
-   never cancels signup. Requests are serialized and revisioned to avoid stale
-   writes.
+Use an AWS account, an SES Region, and a domain whose DNS you control.
 
-Navigation sends the latest interests with a best-effort keepalive request, even
-when an earlier request is running. Delivery after closing a tab is not guaranteed;
-visitors should wait for **Saved**. A signup remains stored even if optional
-interests never arrive.
+1. In SES, verify `denselayers.org` in your chosen Region. Add the DKIM records
+   SES supplies to your domain's DNS. Set `SES_FROM_EMAIL` to an address on that
+   verified domain.
+2. Request SES production access for transactional email. Sandbox accounts can
+   send only to verified recipients or the SES mailbox simulator, with a limit
+   of 200 messages per 24 hours and one message per second. Production access
+   and sending quotas are regional. See [AWS production-access instructions](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html).
+3. Create a dedicated IAM access key with only `ses:SendEmail` permission for
+   the verified identity. Replace `REGION` and `ACCOUNT_ID` in this policy:
 
-Credentials and UI state live only in that component instance's memory. Reloading
-or visiting another page starts a new form; it does not retrieve previous personal
-details. Different signup sessions using the same email produce separate rows,
-which can be deduplicated when preparing invitations. No confirmation email is sent,
-and addresses are not verified. There is no no-JavaScript signup fallback.
-
-## Deploy the backend
-
-Prerequisites: Supabase CLI, permission to modify project
-`jurnovjbirwnjohvpewv`, and its database SQL editor (or an owner connection).
-No hosted changes have been made by adding these files.
-
-1. Review and run the migration in `supabase/migrations/20261229150000_reviewer_waitlist.sql`
-   in the project's SQL editor. It creates only the waitlist table and its two
-   service-role-only functions. Apply it once; it is not a repeatable seed script.
-2. Authenticate locally and configure the exact allowed page origins:
-
-   ```sh
-   supabase login
-   supabase secrets set \
-     REVIEWER_WAITLIST_ALLOWED_ORIGINS=https://denselayers.org \
-     REVIEWER_WAITLIST_ALLOW_LOCALHOST=false \
-     --project-ref jurnovjbirwnjohvpewv
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [{
+       "Effect": "Allow",
+       "Action": "ses:SendEmail",
+       "Resource": "arn:aws:ses:REGION:ACCOUNT_ID:identity/denselayers.org",
+       "Condition": {
+         "StringEquals": { "ses:FromAddress": "waitlist@denselayers.org" }
+       }
+     }]
+   }
    ```
 
-   For additional sites, use a quoted, comma-separated list of exact origins
-   (scheme + host + optional port, without paths or trailing slashes).
-   Enable localhost only for development/testing, then disable it for production.
-3. Deploy the public function:
+4. Use SES à-la-carte pricing for usage-based charges. Dedicated IPs, Pro, and
+   Enterprise are unnecessary for this integration. Review your account's
+   selected pricing plan rather than assuming the default. See [AWS pricing](https://aws.amazon.com/ses/pricing/).
+
+The SDK sends one plain-text message to one recipient per request. It makes no
+automatic retries. SES acceptance means the message was queued, not that it
+reached an inbox. Check SES delivery, bounce, and complaint metrics during the
+live rollout.
+
+## Supabase deployment
+
+These steps change the hosted database and send real email once the frontend
+is connected. The local tests do neither.
+
+1. Apply both migrations in chronological order to project
+   `jurnovjbirwnjohvpewv`:
+
+   - `supabase/migrations/20261229150000_reviewer_waitlist.sql`
+   - `supabase/migrations/20261230150000_waitlist_email_verification.sql`
+
+   If the first migration is already applied, apply only the second. Existing
+   registrations remain unverified; the migration does not send them email.
+
+2. Copy `.env.example` to `.env` and fill in your AWS credentials, verified
+   sender, Region, and public verification-page URL. Configure exact allowed
+   origins, separated by commas if needed. Keep localhost disabled in production.
+   The deployed runtime supplies `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY` automatically.
+
+3. Set the secrets and deploy the function:
 
    ```sh
+   supabase secrets set --env-file .env --project-ref jurnovjbirwnjohvpewv
    supabase functions deploy reviewer-waitlist \
      --project-ref jurnovjbirwnjohvpewv --no-verify-jwt
    ```
 
-   The project supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` inside the
-   Edge Function environment. Never put privileged keys in the component or Git.
-   Missing private configuration returns 503; it does not accept a fake signup.
-4. Run the checks below before embedding publicly. Backend-only deployment does
-   not change either homepage.
+   The function's `deno.json` pins the official AWS SDK. Missing database, SES,
+   or verification-URL configuration makes the deployed function return 503.
+   Privileged credentials never belong in HTML, browser JavaScript, or Git.
 
-The function is public for signup. Update operations require the signup's private
-credential, stored only as a SHA-256 hash in the database. RLS and revoked table
-privileges block direct access by browser roles. CORS restricts browser origins;
-it is not authentication or a defense against nonbrowser clients. The backend
-includes a honeypot and request-size/time limits, but no CAPTCHA or rate limiter.
+4. Publish `verify-email.html`, `verify-email.css`, and `verify-email.js`
+   alongside the homepage. `WAITLIST_VERIFICATION_PAGE_URL` must point to this
+   page on an allowed origin. The page accepts the standard Supabase function
+   hostname; localhost `/api` URLs are accepted only when the page itself runs
+   on localhost for integration tests.
 
-## Data and exports
+5. Connect the widget after the function and verification page are available:
 
-`public.reviewer_waitlist` stores identity, review method, category/field ID arrays,
-other interests, revisions, and timestamps. The component and backend preserve
-all 8 supplied categories and 77 field IDs. Tests check taxonomy parity against
-`research_field_selector.js`; update both new copies together if taxonomy changes.
+   ```html
+   <reviewer-waitlist
+     endpoint="https://jurnovjbirwnjohvpewv.supabase.co/functions/v1/reviewer-waitlist">
+   </reviewer-waitlist>
+   ```
 
-The table intentionally denies direct API access, even to `service_role`; the
-Edge Function writes through restricted SQL functions. Use the Supabase SQL
-editor as an owner to inspect/export signup data:
+   `index-modern.html` intentionally has no endpoint until deployment is ready.
+
+## Signup flow
+
+1. The browser generates a signup ID and a private update token. It submits
+   name, email, and Human / AI agent / Both to the function.
+2. The function saves an unverified registration, reserves a verification
+   attempt, and submits a confirmation email to SES. The browser advances only
+   after the function acknowledges success. A failed or ambiguous request keeps
+   the same identity and credentials for a safe retry.
+3. The visitor selects optional broad categories, specific fields, and a
+   message. Clicking Save persists those interests on the same row. Interests
+   are saved independently of email verification; no autosave is used.
+4. The email link opens `verify-email.html`. Its token is in the URL fragment,
+   so it is excluded from HTTP access logs and referrer headers. The page
+   removes it from the address bar and keeps it only in memory.
+5. Clicking **Confirm my email** consumes the token and sets
+   `email_verified_at`. Opening the link alone makes no verification request,
+   which avoids consuming it when an email scanner follows links. Confirmation
+   works in a different browser or device from the original signup.
+
+Verification links expire after 24 hours and work once. A resend replaces the
+previous link. Only hashes of verification and update tokens are stored.
+Neither token appears in an API response. The verification token cannot save
+interests, and the update token cannot verify an email.
+
+The final widget screen provides **Resend confirmation email**. It requires
+that signup's update token and always uses the stored recipient address.
+Refreshing the signup page loses that credential; the visitor can open their
+email link or submit a new signup. Duplicate emails across separate signup
+sessions remain separate rows, preserving the original database behavior.
+There is no migration-wide verification of existing registrations.
+
+## Delivery limits and failure handling
+
+The database serializes email reservations and enforces:
+
+- At least 60 seconds between attempts to the same normalized email address.
+- At most three attempts per email address per UTC day, across all signup IDs.
+- At most 1,000 attempts in total per UTC day, to bound SES sending costs.
+
+These limits are defined in the verification migration; change them through a
+reviewed migration if legitimate traffic needs more capacity. Failed delivery
+attempts also consume an allowance. The limits do not cap Supabase execution,
+request traffic, or storage costs, and do not replace SES's own sending quotas.
+
+Retries of an acknowledged, unexpired signup do not resend email. Explicit
+resends are rate-limited. A 429 response includes `Retry-After` in seconds.
+A failed SES request or database acknowledgement returns an error and leaves
+the signup unverified. Database commits and SES delivery cannot be one atomic
+transaction: an interrupted send can still arrive, and retrying may eventually
+send another email. The application does not claim exactly-once delivery.
+
+## API operations
+
+All operations use JSON `POST` requests to `/functions/v1/reviewer-waitlist`.
+Allowed browser origins are enforced through CORS; CORS is not authentication.
+The deployment has JWT verification disabled so visitors can sign up publicly.
+
+| Operation | Required fields | Success |
+| --- | --- | --- |
+| `create` | `signup_id`, `update_token`, `name`, `email`, `review_method`, `website: ""` | `{ "ok": true }` after storage and an accepted email, an existing accepted email, or an already verified signup |
+| `save` | `signup_id`, `update_token`, positive `revision`, `category_ids`, `field_ids`, `other_interests` | `{ "ok": true, "revision": n }` |
+| `resend` | `signup_id`, `update_token` | `{ "ok": true }` after an accepted send, or for an already verified signup |
+| `verify` | `signup_id`, `verification_token` | `{ "ok": true }` only when a valid token is consumed |
+
+Malformed input returns 400, rejected update credentials 403, oversized bodies
+413, unsupported content types 415, mail throttling 429, and unavailable
+services 503. Invalid, expired, and consumed verification tokens all return 400.
+Interest saves retain the original revision ordering protection.
+
+## Export confirmed registrations
+
+Browser roles and the service role have no direct table access. The function
+uses restricted SQL functions; inspect/export records as a database owner in
+the Supabase SQL editor:
 
 ```sql
 select signup_id, name, email, review_method, category_ids, field_ids,
-       other_interests, created_at, updated_at
+       other_interests, email_verified_at, created_at, updated_at
 from public.reviewer_waitlist
+where email_verified_at is not null
 order by created_at desc;
 ```
 
-Export these results as CSV for a spreadsheet. Omit `update_token_hash` from exports.
-
-## Component events
-
-Events bubble across Shadow DOM. Listen on the component to keep handling scoped:
-
-```js
-const waitlist = document.querySelector('reviewer-waitlist');
-waitlist.addEventListener('reviewer-waitlist:signup', event => {
-  console.log('Signup saved:', event.detail.signupId);
-});
-```
-
-| Event | Detail |
-| --- | --- |
-| `reviewer-waitlist:signup` | `signupId` |
-| `reviewer-waitlist:interests-saved` | `signupId`, `revision`, `category_ids`, `field_ids`, `other_interests` |
-| `reviewer-waitlist:error` | `operation` (`create` or `save`), safe `message` |
-
-Events never expose update credentials. Interest details may contain personal
-information; send them to analytics only if you deliberately choose to do so.
+Export the result as CSV and deduplicate emails before sending launch
+announcements. Exclude token hashes. Use `email_verified_at is null` to inspect
+pending registrations. Both frontend and backend preserve all eight original
+categories and 77 field IDs; taxonomy tests guard their parity.
 
 ## Verification
 
-Install development dependencies and a Playwright browser:
-
 ```sh
 npm ci
-npx playwright install chromium
 npm test
-npm run test:browser
+WAITLIST_BROWSER_CHANNEL=chrome npm run test:browser
+deno check --config supabase/functions/reviewer-waitlist/deno.json \
+  supabase/functions/reviewer-waitlist/index.ts
 ```
 
-To use installed Chrome instead: `WAITLIST_BROWSER_CHANNEL=chrome npm run test:browser`.
-Node 22+ is recommended for the development tests; no Node runtime is needed on
-GitHub Pages. Browser screenshots are written under ignored `test-results/`.
+`npm test` includes the existing backend contract tests, real embedded
+PostgreSQL migrations and permissions, token expiry/replay/resend tests, and
+an official-SDK SES wire-contract test. `npm run test:browser` covers the
+frontend-only preview and the connected flow against local PostgreSQL and a
+local mail sink. It tests the actual confirmation page without sending mail.
+These tests do not prove live AWS delivery, hosted database concurrency, or
+Supabase's deployed runtime. They do not mock browser requests.
 
-`npm run preview:waitlist` serves an isolated preview on localhost:8001 and prints
-the URL. It uses the real HTTP handler with temporary file-backed test storage,
-not Supabase. The files are removed when stopped with Ctrl-C. Backend unit tests
-use explicitly labeled repository doubles. These checks do not prove PostgreSQL
-permissions or hosted persistence.
-
-For database permissions and SQL behavior, run `tests/backend.database.sql` as a
-database owner after applying the migration. It wraps its assertions in a rolled
-back transaction and tests RLS/grants, idempotency, revisions, and isolation.
-
-For actual function-to-database integration, set these locally in your shell or
-secret manager (do not commit their values), then run:
+For hosted persistence, the existing opt-in test remains available:
 
 ```sh
 WAITLIST_LIVE_TEST=1 npm run test:live
 ```
 
-Required environment variables: `WAITLIST_ENDPOINT` (deployed function URL) and
-`WAITLIST_DATABASE_URL` (owner database connection). `psql` must be on PATH. Use a
-test project first. The test creates a generated `example.invalid` registration,
-checks persistence and concurrent/stale saves, rejects a wrong credential, and
-deletes only its generated registration afterward. Without opt-in, the test skips.
+It requires `WAITLIST_ENDPOINT`, `WAITLIST_DATABASE_URL`, `WAITLIST_TEST_EMAIL`,
+and `psql`. Set `WAITLIST_TEST_EMAIL` to an inbox you control or an SES simulator
+recipient. This opt-in test sends a real verification email and removes only its
+generated signup row afterward; it does not consume the email link.
 
-Finally, embed on an allowed staging page and perform this manual check:
-
-1. Join with a test name, an email you control, and Both. Expect one confirmed
-   signup row and focus on “You’re on the waitlist.”
-2. Select Climate science, search for oncology, select the field, and enter an
-   Other interest. Wait for Saved. Confirm all three values on that same row in
-   the SQL editor; another signup's row must remain unchanged.
-3. Test narrow mobile width, keyboard-only navigation, and reduced motion.
-4. Reload and verify the data remains in Supabase (the form itself starts fresh).
-5. Report the browser, any console error, failed request status, and the exported
-   test row without credentials if any check fails.
-
-### Current proof limits
-
-Local tests and screenshot inspection cover the component and handler. Supabase
-CLI authentication, deployed Deno execution, SQL permission/concurrency checks,
-and actual project persistence require a configured deployment and have not yet
-been verified. Safari/Firefox and a physical slower device also remain unverified.
+Before enabling public signup, use an inbox you control to verify live signup,
+interest storage, confirmation, expired/used links, and resend feedback. Check
+`email_verified_at` in the hosted table and check SES delivery results. Keep
+the homepage in local preview until those deployment checks pass.

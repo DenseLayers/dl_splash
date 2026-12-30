@@ -1,3 +1,5 @@
+import { hashToken } from './verification.mjs';
+
 export const MAX_BODY_BYTES = 32 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const METHODS = new Set(['human', 'ai_agent', 'both']);
@@ -15,11 +17,17 @@ function invalid() {
 
 function validate(payload, taxonomy) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) invalid();
+  if (payload.operation === 'verify') {
+    if (typeof payload.signup_id !== 'string' || !UUID.test(payload.signup_id) ||
+      typeof payload.verification_token !== 'string' || !UUID.test(payload.verification_token)) invalid();
+    return { operation: 'verify', signup_id: payload.signup_id.toLowerCase(), verification_token: payload.verification_token.toLowerCase() };
+  }
   if (typeof payload.signup_id !== 'string' || typeof payload.update_token !== 'string' || !UUID.test(payload.signup_id) || !UUID.test(payload.update_token)) invalid();
   const common = {
     signup_id: payload.signup_id.toLowerCase(),
     update_token: payload.update_token.toLowerCase(),
   };
+  if (payload.operation === 'resend') return { ...common, operation: 'resend' };
   if (payload.operation === 'create') {
     if (typeof payload.name !== 'string' || !payload.name.trim() || payload.name.length > 120 || /[\u0000-\u001f\u007f]/.test(payload.name)) invalid();
     if (typeof payload.email !== 'string' || payload.email.length > 254 || /[\u0000-\u001f\u007f]/.test(payload.email) || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(payload.email.trim())) invalid();
@@ -78,11 +86,6 @@ async function readJSON(request, timeoutMs) {
   }
 }
 
-async function hashToken(token) {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
-  return Array.from(new Uint8Array(bytes), value => value.toString(16).padStart(2, '0')).join('');
-}
-
 function isLocalOrigin(origin) {
   try {
     const url = new URL(origin);
@@ -92,7 +95,7 @@ function isLocalOrigin(origin) {
   }
 }
 
-export function createHandler({ taxonomy, repository, allowedOrigins = [], allowLocalhost = false, bodyTimeoutMs = 5000 }) {
+export function createHandler({ taxonomy, repository, verification, allowedOrigins = /** @type {string[]} */ ([]), allowLocalhost = false, bodyTimeoutMs = 5000 }) {
   return async request => {
     const origin = request.headers.get('origin');
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Vary: 'Origin' };
@@ -110,15 +113,31 @@ export function createHandler({ taxonomy, repository, allowedOrigins = [], allow
     }
     if (!repository) return respond(503, { ok: false, error: 'Signup is unavailable. Try again later.' });
     try {
-      const { update_token, operation, ...data } = validate(await readJSON(request, bodyTimeoutMs), taxonomy);
+      const payload = validate(await readJSON(request, bodyTimeoutMs), taxonomy);
+      if (payload.operation === 'verify') {
+        if (!verification) return respond(503, { ok: false, error: 'Email verification is unavailable.' });
+        if (!await verification.confirm(payload)) return respond(400, { ok: false, error: 'This verification link is invalid, expired, or already used.' });
+        return respond(200, { ok: true });
+      }
+      const { update_token, operation, ...data } = payload;
       data.token_hash = await hashToken(update_token);
       if (operation === 'create') {
         await repository.create(data);
+        if (verification) await verification.send(data);
+        return respond(200, { ok: true });
+      }
+      if (operation === 'resend') {
+        if (!verification) return respond(503, { ok: false, error: 'Email verification is unavailable.' });
+        await verification.send(data, { resend: true });
         return respond(200, { ok: true });
       }
       const revision = await repository.save(data);
       return respond(200, { ok: true, revision });
     } catch (error) {
+      if (error.status === 429 && Number.isSafeInteger(error.retryAfter)) {
+        headers['Retry-After'] = String(error.retryAfter);
+        return respond(429, { ok: false, error: 'Wait before requesting another verification email.' });
+      }
       if (error instanceof RequestError) return respond(error.status, { ok: false, error: error.message });
       return respond(503, { ok: false, error: 'Could not save your information. Try again.' });
     }
@@ -146,6 +165,9 @@ export function createPostgrestRepository({ url, serviceRoleKey, fetchImpl = fet
     async create(data) {
       if (await rpc('create_reviewer_waitlist_signup', data) !== true) throw new Error('Unexpected database response.');
     },
+    async prepareVerification(data) { return rpc('prepare_waitlist_verification', data); },
+    async markVerificationSent(data) { return rpc('mark_waitlist_verification_sent', data); },
+    async verifyEmail(data) { return rpc('verify_waitlist_email', data); },
     async save(data) {
       const revision = await rpc('save_reviewer_waitlist_interests', data);
       if (!Number.isSafeInteger(revision) || revision < 1) throw new Error('Unexpected database response.');

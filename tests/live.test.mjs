@@ -1,4 +1,4 @@
-// Opt-in integration test: writes only generated test identities, then deletes them.
+// Opt-in integration test: emails the configured test address and deletes its generated signup.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -7,11 +7,13 @@ import { execFile } from 'node:child_process';
 const exec = promisify(execFile);
 
 test('live Supabase persists signup/interests, isolates credentials, and rejects stale saves', {
-  skip: process.env.WAITLIST_LIVE_TEST !== '1' ? 'Set WAITLIST_LIVE_TEST=1, WAITLIST_ENDPOINT and WAITLIST_DATABASE_URL to run against a test project.' : false,
+  skip: process.env.WAITLIST_LIVE_TEST !== '1' ? 'Set WAITLIST_LIVE_TEST=1, WAITLIST_ENDPOINT, WAITLIST_DATABASE_URL and WAITLIST_TEST_EMAIL to run against a test project.' : false,
 }, async t => {
   const endpoint = process.env.WAITLIST_ENDPOINT;
   const database = process.env.WAITLIST_DATABASE_URL;
-  assert.ok(endpoint && database, 'A deployed function and direct database connection are required.');
+  const email = process.env.WAITLIST_TEST_EMAIL;
+  assert.ok(endpoint && database && email, 'A deployed function, database connection, and WAITLIST_TEST_EMAIL inbox or SES simulator address are required.');
+  assert.ok(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email) && !email.endsWith('.invalid'), 'Use an inbox you control or an SES simulator address.');
   const signup_id = randomUUID();
   const update_token = randomUUID();
   const query = async sql => {
@@ -25,7 +27,7 @@ test('live Supabase persists signup/interests, isolates credentials, and rejects
     return { status:response.status, body:await response.json() };
   };
   t.after(async () => { await query(`delete from public.reviewer_waitlist where signup_id = '${signup_id}'::uuid`); });
-  const identity = { operation:'create', signup_id, update_token, name:'Waitlist integration test', email:`waitlist-test+${signup_id}@example.invalid`, review_method:'both', website:'' };
+  const identity = { operation:'create', signup_id, update_token, name:'Waitlist integration test', email, review_method:'both', website:'' };
   assert.equal((await send(identity)).status,200);
   assert.equal((await send(identity)).status,200);
   assert.equal(await query(`select count(*) from public.reviewer_waitlist where signup_id = '${signup_id}'::uuid`),'1');

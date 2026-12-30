@@ -3,12 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/backend.test.mjs tests/taxonomy.test.mjs",
-    "test:browser": "node --test tests/component.test.cjs",
+    "test": "node --test tests/backend.test.mjs tests/taxonomy.test.mjs tests/verification.test.mjs",
+    "test:browser": "node --test tests/component.test.cjs tests/verification-browser.test.cjs",
     "test:live": "node --test tests/live.test.mjs",
     "preview:waitlist": "python3 -m http.server 8001 --bind 127.0.0.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "playwright": "1.62.1"
+  },
+  "dependencies": {
+    "@aws-sdk/client-sesv2": "3.1199.0"
   }
 }
