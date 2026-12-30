@@ -14,7 +14,4 @@
 </main>
 <script type="module">
   import '/components/reviewer-waitlist.js';
-  const endpoint = new URLSearchParams(location.search).get('endpoint');
-  if (endpoint) document.querySelectorAll('reviewer-waitlist').forEach(el => el.setAttribute('endpoint', endpoint));
 </script>
-</html>

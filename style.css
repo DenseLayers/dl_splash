@@ -8,6 +8,7 @@ header {
   text-align: center;
   display: inline-block;
   width: 100%;
+  margin-bottom: 20px;
 }
 
 .top_logo * {

@@ -6,7 +6,7 @@
     "test": "node --test tests/backend.test.mjs tests/taxonomy.test.mjs",
     "test:browser": "node --test tests/component.test.cjs",
     "test:live": "node --test tests/live.test.mjs",
-    "preview:waitlist": "node tests/waitlist-server.mjs"
+    "preview:waitlist": "python3 -m http.server 8001 --bind 127.0.0.1"
   },
   "devDependencies": {
     "playwright": "1.62.1"
