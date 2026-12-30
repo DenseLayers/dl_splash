@@ -42,10 +42,6 @@ export function createEmailVerification({ repository, mailer, pageUrl, endpoint 
         throw new Error('Email delivery acknowledgement could not be stored.');
       }
     },
-    async confirm({ signup_id, verification_token }) {
-      const verification_token_hash = await hashToken(verification_token);
-      return repository.verifyEmail({ signup_id, verification_token_hash });
-    },
   };
 }
 

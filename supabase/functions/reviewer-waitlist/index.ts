@@ -11,6 +11,11 @@ try {
     url: Deno.env.get('SUPABASE_URL'),
     serviceRoleKey: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
   });
+} catch {
+  // Missing database configuration still makes signup unavailable.
+}
+
+try {
   const mailer = createSesMailer({
     region: Deno.env.get('AWS_REGION'),
     accessKeyId: Deno.env.get('AWS_ACCESS_KEY_ID'),
@@ -25,8 +30,7 @@ try {
     endpoint: `${Deno.env.get('SUPABASE_URL')}/functions/v1/reviewer-waitlist`,
   });
 } catch {
-  repository = null;
-  // The handler returns a real unavailable status when configuration is missing.
+  // Email delivery is optional; keep database-backed signup available.
 }
 
 Deno.serve(

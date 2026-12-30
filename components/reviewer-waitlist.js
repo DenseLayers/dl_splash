@@ -451,6 +451,7 @@ export class ReviewerWaitlist extends HTMLElement {
   #endpoint;
   #signup;
   #revision = 0;
+  #verificationEmailSent = false;
   #categories = new Set();
   #fields = new Set();
 
@@ -1142,8 +1143,11 @@ export class ReviewerWaitlist extends HTMLElement {
       }
       if (this.#endpoint) {
         this.#find('[data-identity]').disabled = true;
-        await this.#request(this.#signup);
-        this.#find('[data-confirmation]').textContent = 'Check your inbox to confirm your email.';
+        const result = await this.#request(this.#signup);
+        this.#verificationEmailSent = result.verification_sent === true;
+        this.#find('[data-confirmation]').textContent = this.#verificationEmailSent
+          ? 'Check your inbox to confirm your email.'
+          : 'You’re on the waitlist.';
       }
       this.#joined = true;
       form.hidden = true;
@@ -1201,12 +1205,12 @@ export class ReviewerWaitlist extends HTMLElement {
         }
       }
       interests.hidden = true;
-      this.#find('[data-confirmation]').textContent = this.#endpoint
+      this.#find('[data-confirmation]').textContent = this.#verificationEmailSent
         ? 'Your interests are saved. Check your inbox to confirm your email.'
         : "All done! We'll email you when we launch.";
       this.#find('[data-success]').hidden = false;
       this.#find('[data-confirmation]').focus();
-      this.#find('[data-resend]').hidden = !this.#endpoint;
+      this.#find('[data-resend]').hidden = !this.#verificationEmailSent;
       this.#find('[data-step-interests]').removeAttribute('aria-current');
       this.#find('[data-step-interests]').setAttribute('data-complete', '');
       this.#find('[data-step-interests] .step-number').textContent = '✓';

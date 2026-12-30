@@ -12,9 +12,10 @@ export async function verificationFixture({
   pageUrl = 'https://denselayers.com/verify-email.html',
 } = {}) {
   const db = new PGlite();
-  await db.exec('create role anon; create role authenticated; create role service_role;');
+  await db.exec('create role anon; create role authenticated; create role service_role; create role authenticator;');
   for (const name of [
     '20261229150000_reviewer_waitlist.sql',
+    '20261230102618_expose_waitlist_api.sql',
     '20261230150000_waitlist_email_verification.sql',
   ]) {
     await db.exec(
@@ -33,6 +34,7 @@ export async function verificationFixture({
     serviceRoleKey: 'test-service-key',
     fetchImpl: async (url, init) => {
       const name = new URL(url).pathname.split('/').pop();
+      if (init.headers['Content-Profile'] !== 'waitlist_api') throw new Error('RPC schema was not selected');
       if (!functions.has(name)) return Response.json({}, { status: 404 });
       const entries = Object.entries(JSON.parse(init.body));
       if (!entries.every(([key]) => /^p_[a-z_]+$/.test(key)))
@@ -42,7 +44,7 @@ export async function verificationFixture({
         const value = await db.transaction(async (tx) => {
           await tx.exec('set local role service_role');
           const { rows } = await tx.query(
-            `select public.${name}(${argumentsSql}) as value`,
+            `select waitlist_api.${name}(${argumentsSql}) as value`,
             entries.map(([, value]) => value),
           );
           return rows[0].value;

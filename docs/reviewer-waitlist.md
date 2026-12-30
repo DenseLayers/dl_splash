@@ -80,8 +80,10 @@ is connected. The local tests do neither.
      --project-ref jurnovjbirwnjohvpewv --no-verify-jwt
    ```
 
-   The function's `deno.json` pins the official AWS SDK. Missing database, SES,
-   or verification-URL configuration makes the deployed function return 503.
+   The function's `deno.json` pins the official AWS SDK. Missing database
+   configuration makes signup unavailable. Missing SES or verification-URL
+   configuration disables email delivery while signup and interest storage
+   remain available.
    Privileged credentials never belong in HTML, browser JavaScript, or Git.
 
 4. Publish `verify-email.html`, `verify-email.css`, and `verify-email.js`
@@ -98,15 +100,20 @@ is connected. The local tests do neither.
    </reviewer-waitlist>
    ```
 
-   `index-modern.html` intentionally has no endpoint until deployment is ready.
+   `index-modern.html` is connected to this endpoint. To run the frontend-only
+   preview, remove its `endpoint` attribute; the isolated browser-test fixture
+   also runs without an endpoint.
 
 ## Signup flow
 
 1. The browser generates a signup ID and a private update token. It submits
    name, email, and Human / AI agent / Both to the function.
 2. The function saves an unverified registration, reserves a verification
-   attempt, and submits a confirmation email to SES. The browser advances only
-   after the function acknowledges success. A failed or ambiguous request keeps
+   attempt, and tries to submit a confirmation email to SES. A committed
+   database write is signup success even when email is unconfigured, throttled,
+   or fails. The response reports `verification_sent`; the browser only asks
+   visitors to check their inbox when that flag is true. A failed database
+   request or ambiguous response keeps
    the same identity and credentials for a safe retry.
 3. The visitor selects optional broad categories, specific fields, and a
    message. Clicking Save persists those interests on the same row. Interests
@@ -146,8 +153,9 @@ request traffic, or storage costs, and do not replace SES's own sending quotas.
 
 Retries of an acknowledged, unexpired signup do not resend email. Explicit
 resends are rate-limited. A 429 response includes `Retry-After` in seconds.
-A failed SES request or database acknowledgement returns an error and leaves
-the signup unverified. Database commits and SES delivery cannot be one atomic
+An email failure leaves the signup stored and unverified. Explicit resend
+requests still return email-delivery errors. A failed signup database write
+returns an error; it never shows success. Database commits and SES delivery cannot be one atomic
 transaction: an interrupted send can still arrive, and retrying may eventually
 send another email. The application does not claim exactly-once delivery.
 
@@ -159,7 +167,7 @@ The deployment has JWT verification disabled so visitors can sign up publicly.
 
 | Operation | Required fields | Success |
 | --- | --- | --- |
-| `create` | `signup_id`, `update_token`, `name`, `email`, `review_method`, `website: ""` | `{ "ok": true }` after storage and an accepted email, an existing accepted email, or an already verified signup |
+| `create` | `signup_id`, `update_token`, `name`, `email`, `review_method`, `website: ""` | `{ "ok": true, "verification_sent": true/false }` once the row is stored; email failure does not fail signup |
 | `save` | `signup_id`, `update_token`, positive `revision`, `category_ids`, `field_ids`, `other_interests` | `{ "ok": true, "revision": n }` |
 | `resend` | `signup_id`, `update_token` | `{ "ok": true }` after an accepted send, or for an already verified signup |
 | `verify` | `signup_id`, `verification_token` | `{ "ok": true }` only when a valid token is consumed |
@@ -219,5 +227,5 @@ generated signup row afterward; it does not consume the email link.
 
 Before enabling public signup, use an inbox you control to verify live signup,
 interest storage, confirmation, expired/used links, and resend feedback. Check
-`email_verified_at` in the hosted table and check SES delivery results. Keep
-the homepage in local preview until those deployment checks pass.
+`email_verified_at` in the hosted table and check SES delivery results. The homepage can accept real registrations before SES is configured. Verify
+that rows appear in the hosted table even when `verification_sent` is false.

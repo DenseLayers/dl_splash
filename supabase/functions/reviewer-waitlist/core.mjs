@@ -115,16 +115,25 @@ export function createHandler({ taxonomy, repository, verification, allowedOrigi
     try {
       const payload = validate(await readJSON(request, bodyTimeoutMs), taxonomy);
       if (payload.operation === 'verify') {
-        if (!verification) return respond(503, { ok: false, error: 'Email verification is unavailable.' });
-        if (!await verification.confirm(payload)) return respond(400, { ok: false, error: 'This verification link is invalid, expired, or already used.' });
+        const verification_token_hash = await hashToken(payload.verification_token);
+        if (!await repository.verifyEmail({ signup_id: payload.signup_id, verification_token_hash })) return respond(400, { ok: false, error: 'This verification link is invalid, expired, or already used.' });
         return respond(200, { ok: true });
       }
       const { update_token, operation, ...data } = payload;
       data.token_hash = await hashToken(update_token);
       if (operation === 'create') {
         await repository.create(data);
-        if (verification) await verification.send(data);
-        return respond(200, { ok: true });
+        let verification_sent = false;
+        if (verification) {
+          try {
+            await verification.send(data);
+            verification_sent = true;
+          } catch (error) {
+            // A mail outage must not turn an already saved signup into a failure.
+            console.error('Waitlist verification email unavailable', { signupId: data.signup_id, status: error.status || 503 });
+          }
+        }
+        return respond(200, { ok: true, verification_sent });
       }
       if (operation === 'resend') {
         if (!verification) return respond(503, { ok: false, error: 'Email verification is unavailable.' });
@@ -151,7 +160,7 @@ export function createPostgrestRepository({ url, serviceRoleKey, fetchImpl = fet
   async function rpc(name, data) {
     const response = await fetchImpl(new URL(`/rest/v1/rpc/${name}`, parsed), {
       method: 'POST',
-      headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`, 'Content-Type': 'application/json' },
+      headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`, 'Content-Type': 'application/json', 'Content-Profile': 'waitlist_api' },
       body: JSON.stringify(Object.fromEntries(Object.entries(data).map(([key, value]) => [`p_${key}`, value]))),
       signal: AbortSignal.timeout(timeoutMs),
     });

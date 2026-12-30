@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { verificationFixture } from './verification-fixture.mjs';
+import { createHandler } from '../supabase/functions/reviewer-waitlist/core.mjs';
 import { createEmailVerification } from '../supabase/functions/reviewer-waitlist/verification.mjs';
 import { createSesMailer } from '../supabase/functions/reviewer-waitlist/ses.mjs';
 import { Readable } from 'node:stream';
@@ -93,6 +94,24 @@ test('signup sends to stored email, remains unverified, retries safely, then con
   assert.equal(emails.length, 1, 'verified address is not sent another email');
 });
 
+test('storage-only signup works without an email sender, and existing links still verify', async (t) => {
+  const { handler, repository, db, emails } = await fixture(t);
+  const storageOnly = createHandler({ taxonomy: [], repository });
+  const signup = identity();
+  const response = await storageOnly(request(signup));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, verification_sent: false });
+  assert.equal((await db.query('select count(*) from public.reviewer_waitlist')).rows[0].count, 1);
+  assert.equal(emails.length, 0);
+  await handler(request(signup));
+  assert.equal(emails.length, 1);
+  assert.equal((await storageOnly(request(confirmation(emails[0])))).status, 200);
+  assert.ok(
+    (await db.query('select email_verified_at from public.reviewer_waitlist')).rows[0]
+      .email_verified_at,
+  );
+});
+
 test('expired, malformed and wrong tokens cannot verify; interest saves do not verify or send email', async (t) => {
   const { handler, db, emails } = await fixture(t);
   const signup = identity();
@@ -143,7 +162,8 @@ test('resend requires update credentials, uses stored recipient, rotates links, 
   assert.equal(response.status, 429);
   assert.equal(response.headers.get('retry-after'), '60');
   response = await handler(request({ ...identity(), email: signup.email }));
-  assert.equal(response.status, 429, 'new signup IDs do not bypass mailbox cooldown');
+  assert.equal(response.status, 200, 'mailbox cooldown must not block storing another signup');
+  assert.equal((await response.json()).verification_sent, false);
   assert.equal(emails.length, 1);
   await db.exec(
     "update public.reviewer_waitlist set verification_requested_at = now() - interval '61 seconds'",
@@ -158,23 +178,25 @@ test('resend requires update credentials, uses stored recipient, rotates links, 
   await db.exec(
     "update public.reviewer_waitlist set verification_requested_at = now() - interval '61 seconds'",
   );
-  assert.equal((await handler(request({ ...identity(), email: signup.email }))).status, 429);
+  const throttledSignup = await handler(request({ ...identity(), email: signup.email }));
+  assert.equal(throttledSignup.status, 200);
+  assert.equal((await throttledSignup.json()).verification_sent, false);
   assert.equal(emails.length, 3, 'maximum three verification attempts per mailbox per UTC day');
   assert.equal((await handler(request(confirmation(emails[2])))).status, 200);
 });
 
-test('delivery failure never acknowledges signup as emailed; retry preserves row and can recover', async (t) => {
+test('delivery failure still acknowledges stored signup without claiming email was sent; retry can recover', async (t) => {
   const { handler, db, emails, controls } = await fixture(t);
   const signup = identity();
   controls.failSend = true;
   let response = await handler(request(signup));
-  assert.equal(response.status, 503);
-  assert.ok(!(await response.text()).includes('Local mail'));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, verification_sent: false });
   assert.equal((await db.query('select count(*) from public.reviewer_waitlist')).rows[0].count, 1);
   assert.equal(
     (await handler(request(signup))).status,
-    429,
-    'in-flight or failed sends are not falsely acknowledged',
+    200,
+    'retry acknowledges the saved signup independently of email delivery',
   );
   controls.failSend = false;
   await db.exec(
@@ -192,7 +214,8 @@ test('daily cost ceiling applies across different email addresses', async (t) =>
     "update public.reviewer_waitlist set verification_send_count = 1000, verification_requested_at = now() - interval '61 seconds'",
   );
   const response = await handler(request({ ...identity(), email: 'another@example.org' }));
-  assert.equal(response.status, 429);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).verification_sent, false);
   assert.equal(emails.length, 1);
 });
 
@@ -217,6 +240,22 @@ test('verification SQL permissions and existing database contract run against Po
     .filter((line) => !line.startsWith('\\'))
     .join('\n');
   await db.exec(sql);
+});
+
+test('isolated API exposes only service-callable invoker functions and no tables', async t => {
+  const { db } = await fixture(t);
+  const schema = (await db.query("select count(*) as count from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='waitlist_api' and c.relkind in ('r','v','m','f','p')")).rows[0];
+  assert.equal(schema.count, 0);
+  const functions = (await db.query("select p.oid::text as oid, p.prosecdef from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='waitlist_api'")).rows;
+  assert.equal(functions.length, 5);
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    assert.equal((await db.query("select has_schema_privilege($1, 'waitlist_api', 'USAGE') as allowed", [role])).rows[0].allowed, role === 'service_role');
+    for (const fn of functions) {
+      assert.equal(fn.prosecdef, false);
+      assert.equal((await db.query("select has_function_privilege($1, $2::oid, 'EXECUTE') as allowed", [role, fn.oid])).rows[0].allowed, role === 'service_role');
+    }
+  }
+  assert.equal((await db.query("select cfg from pg_db_role_setting s cross join lateral unnest(s.setconfig) cfg where s.setrole='authenticator'::regrole and cfg like 'pgrst.db_schemas=%'")).rows[0].cfg, 'pgrst.db_schemas=waitlist_api');
 });
 
 test('verification configuration rejects unsafe links and missing sender credentials', () => {

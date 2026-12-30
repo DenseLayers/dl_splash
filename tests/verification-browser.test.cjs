@@ -74,25 +74,28 @@ test('connected widget persists signup and interests; email link verifies only a
   await page.getByText(/This link has expired or was already used/).waitFor();
 });
 
-test('SES failure keeps identity for safe retry and never shows signup success', async (t) => {
+test('SES failure still completes signup and interest saving without claiming email was sent', async (t) => {
   const { server, first } = await setup(t);
   server.controls.failSend = true;
   await first.locator('[data-submit]').click();
-  await first.getByRole('button', { name: 'Retry signup' }).waitFor();
-  assert.equal(await first.locator('[data-success]').isVisible(), false);
-  assert.equal(await first.locator('#name').inputValue(), 'Ada Lovelace');
-  assert.equal(await first.locator('#name').isDisabled(), true);
-  server.controls.failSend = false;
-  await server.db.exec(
-    "update public.reviewer_waitlist set verification_requested_at = now() - interval '61 seconds'",
-  );
-  await first.getByRole('button', { name: 'Retry signup' }).click();
   await first.locator('.optional').waitFor({ state: 'visible' });
   assert.equal(
     (await server.db.query('select count(*) from public.reviewer_waitlist')).rows[0].count,
     1,
   );
-  assert.equal(server.emails.length, 1);
+  assert.equal(server.emails.length, 0);
+  await first.locator('[data-category="climate-science"]').check();
+  await first.getByRole('button', { name: 'Save', exact: true }).click();
+  await first
+    .getByRole('heading', { name: "All done! We'll email you when we launch.", exact: true })
+    .waitFor();
+  const row = (await server.db.query('select * from public.reviewer_waitlist')).rows[0];
+  assert.deepEqual(row.category_ids, ['climate-science']);
+  assert.equal(row.email_verified_at, null);
+  assert.equal(
+    await first.getByRole('button', { name: 'Resend confirmation email' }).isVisible(),
+    false,
+  );
 });
 
 test('verification page rejects incomplete and external links without making API requests', async (t) => {

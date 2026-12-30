@@ -58,13 +58,14 @@ test('create normalizes identity, hashes token, and exposes no private data', as
   const { handler, calls, rows } = fixture();
   const response = await handler(request(identity));
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true });
+  assert.deepEqual(await response.json(), { ok: true, verification_sent: false });
   const row = rows.get(identity.signup_id);
   assert.equal(row.p_name, 'Ada Lovelace');
   assert.equal(row.p_email, 'ada@example.org');
   assert.equal(row.p_token_hash, createHash('sha256').update(identity.update_token).digest('hex'));
   assert.ok(!calls[0].body.includes(identity.update_token));
   assert.equal(calls[0].headers.Authorization, 'Bearer private-test-key');
+  assert.equal(calls[0].headers['Content-Profile'], 'waitlist_api');
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });
 
