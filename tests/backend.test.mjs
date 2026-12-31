@@ -45,7 +45,7 @@ function fixture(options = {}) {
 }
 
 test('backend taxonomy exactly preserves source categories, stable IDs, labels and help', async () => {
-  const source = await readFile(new URL('../research_field_selector.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../components/research-field-selector.js', import.meta.url), 'utf8');
   const start = source.indexOf('const RESEARCH_GROUPS =');
   const end = source.indexOf('\nclass ResearchFieldSelector', start);
   const original = vm.runInNewContext(source.slice(start, end) + '; JSON.stringify(RESEARCH_GROUPS)');

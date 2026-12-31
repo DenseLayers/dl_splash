@@ -25,8 +25,8 @@ export async function startVerificationServer() {
       const paths = {
         '/': ['tests/fixtures/waitlist.html', 'text/html'],
         '/verify-email.html': ['verify-email.html', 'text/html'],
-        '/verify-email.js': ['verify-email.js', 'text/javascript'],
-        '/verify-email.css': ['verify-email.css', 'text/css'],
+        '/scripts/verify-email.js': ['scripts/verify-email.js', 'text/javascript'],
+        '/styles/verify-email.css': ['styles/verify-email.css', 'text/css'],
         '/components/reviewer-waitlist.js': ['components/reviewer-waitlist.js', 'text/javascript'],
       };
       const route = paths[url.pathname];

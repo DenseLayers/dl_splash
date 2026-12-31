@@ -4,7 +4,7 @@ html, body {
   scroll-behavior: smooth;
 }
 
-header {
+body > header {
   text-align: center;
   display: inline-block;
   width: 100%;
@@ -28,7 +28,7 @@ div.big_logo {
   margin: 0 10px -10px 0;
 }
 
-header h4 {
+body > header h4 {
   font-family: sans-serif;
   margin-top: -25px;
   /* font-style: italic; */
@@ -185,7 +185,7 @@ div.endorsed {
     display: inline-block !important;
   }
 
-  header h4 {
+  body > header h4 {
     font-family: sans-serif;
     margin-top: -10px;
     font-weight: 500;

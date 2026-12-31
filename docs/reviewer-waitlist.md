@@ -11,7 +11,7 @@ npm ci
 npm run preview:waitlist
 ```
 
-Open [the front page](http://127.0.0.1:8001/index-modern.html). Without an
+Open [the front page](http://127.0.0.1:8001/index.html). Without an
 `endpoint` attribute, the widget runs entirely in memory: no registration,
 email, or interest data leaves the browser. Refreshing resets the form.
 
@@ -86,8 +86,8 @@ is connected. The local tests do neither.
    remain available.
    Privileged credentials never belong in HTML, browser JavaScript, or Git.
 
-4. Publish `verify-email.html`, `verify-email.css`, and `verify-email.js`
-   alongside the homepage. `WAITLIST_VERIFICATION_PAGE_URL` must point to this
+4. Publish `verify-email.html`, `styles/verify-email.css`, and
+   `scripts/verify-email.js` at those paths relative to the homepage. `WAITLIST_VERIFICATION_PAGE_URL` must point to this
    page on an allowed origin. The page accepts the standard Supabase function
    hostname; localhost `/api` URLs are accepted only when the page itself runs
    on localhost for integration tests.
@@ -100,7 +100,7 @@ is connected. The local tests do neither.
    </reviewer-waitlist>
    ```
 
-   `index-modern.html` is connected to this endpoint. To run the frontend-only
+   `index.html` is connected to this endpoint. To run the frontend-only
    preview, remove its `endpoint` attribute; the isolated browser-test fixture
    also runs without an endpoint.
 

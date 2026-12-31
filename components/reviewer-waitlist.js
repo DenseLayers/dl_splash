@@ -1,4 +1,4 @@
-// Taxonomy preserved from research_field_selector.js; parity is checked by tests.
+// Taxonomy preserved from research-field-selector.js; parity is checked by tests.
 export const RESEARCH_GROUPS = [
   {
     id: 'health-nutrition-food',
