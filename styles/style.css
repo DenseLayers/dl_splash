@@ -24,6 +24,11 @@ div.big_logo {
   margin: 0 auto 0 auto;
 }
 
+div.big_logo a {
+  text-decoration: none;
+  color: inherit;
+}
+
 .top_logo img {
   margin: 0 10px -10px 0;
 }
@@ -173,6 +178,10 @@ div.endorsed {
 
 .note a {
     color: inherit;
+}
+
+.privacy-link {
+    color: #748077;
 }
 
 @media screen and (max-width: 450px) {
