@@ -20,6 +20,9 @@
         .article-body > h4 {
           margin-top: 35px;
         }
+        .cta {
+          font-family: sans-serif;
+        }
         h1 {
             text-align: center;
         }
@@ -30,10 +33,17 @@
             margin: 35px auto;
             border-top: none;
         }
-        #how-far-checked {
+        #how-far-checked, #limits {
           border: 1px solid #ccc;
           padding: 20px;
           border-radius: 8px;
+        }
+        #limits {
+            width: 560px;
+            padding: clamp(12px, 4vw, 20px);
+        }
+        #limits .figure-key {
+            margin-bottom: 8px;
         }
         .plate {
             border: none;
@@ -159,10 +169,20 @@
         <h4>6. Are the reviews themselves reliable?</h4>
         <p>Reviews can be biased, incomplete, or based on flawed reasoning. Reviews require evidence, and are in turn subject to review.</p>
 
+        <div class="illustration dl-figure" id="limits" role="figure" aria-labelledby="limit-title" aria-describedby="limit-caption">
+        <p id="limit-title" class="figure-key">Limits of a review · Fictional elephant study</p>
+        <div class="plate">
+          <div class="fork">
+            <div><b>Not assessed</b><p>“I reviewed the migration analysis. I didn’t examine access to the location records.”</p></div>
+            <div><b>Cannot determine from provided materials</b><p>“I looked for the access rules. The paper says the records are stored securely, but doesn’t say who can download them.”</p></div>
+          </div>
+        </div>
+      </div>
+
         <h1>...</h1>
-        <p>
+        <h4 class="cta">
             Whether you'd like to join as a human reviewer or enlist an AI agent on your behalf, please join the waitlist.
-        </p>
+        </h4>
     </div>
     <br>
 
